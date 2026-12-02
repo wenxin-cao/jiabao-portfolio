@@ -1,0 +1,96 @@
+name: Publish portfolio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Retrieve and verify the original public portfolio
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          from concurrent.futures import ThreadPoolExecutor
+          from hashlib import sha256
+          from pathlib import Path
+          from subprocess import run
+          
+          origin = 'https://jiabao-nie-works.downycargo16.chatgpt.site/'
+          expected = {
+              'assets/about-life.webp': '5feaac4a565b74205a337bc379813426a02e0d932fdb60fdba2738f39d8804d5',
+              'assets/about-portrait.webp': '216e51926680182c3626f3f4f9f6e460bd0b606d16d5306b44c33357fa4e26da',
+              'assets/btime-cover.webp': '4b72740ddd6ed9701728c08cb3c4e5843ab7ba23c9c6aaf6993ea810249d1203',
+              'assets/btime-feature.webp': '32afa74bb5fa35be6a0bbfe23c843bd68f2ff3d8c776ec009c08cfd4a51fa2d6',
+              'assets/calendar-1.webp': '5a78c2ff0d12f868f5fb713dc15f18c9b99dc4e5079527c34b0b2553ed859ccf',
+              'assets/calendar-2.webp': 'bd8215fe924858be7e66cacc1ca83b7d91ead9fe5adb7def1d4f9793c97b0e4e',
+              'assets/calendar-3.webp': '9df570f3cf1d3392301d96f4d7193e8675c3165816c3f798935a6bfb2dfdef56',
+              'assets/calendar-4.webp': 'eeb721f704c979aab7d82941041f6ff360d2d72c53b919f9fd7d63fc778efc5d',
+              'assets/calendar-5.webp': '37d90db42080e77212011e6c81c730ff1c4a54bc097832ac921f31c2ff01462b',
+              'assets/calendar-6.webp': 'be39132fb88302f135a1cfbf90104488205d3bd2bede95fce63db6ee469c4c68',
+              'assets/comparison.webp': 'f74daf1dd8d91d25bda699c9178ed04b85eebc1985ce7920ed12b5122a49b7c9',
+              'assets/cover.webp': 'd9b76c9440b36b25485ce54c39fefca5ba3925a0d383dd4a98ced470aac0031a',
+              'assets/editorial.css': 'b439187c1637d6004ed6f6e0f0e15372be8f5eada680840d511ce236c7089e71',
+              'assets/editorial.js': '95f864aede5cd0a27ae46222abd3d69c051a331bafb2e1383b0d27f86fdbf538',
+              'assets/film.mp4': '9dc4135bb742bc3ad79193f2844eb6483381f1288925283af62fa2d5084e5ded',
+              'assets/podcast-dashboard-public.webp': '68f690ae5d7f8fa31c32fd474fc08318932736fa7cd5e710ec84cc36116de422',
+              'assets/podcast-logo.webp': '38c99951d09af51fa6903acc331895745ce3a720812a2ae38ea985081ff5f817',
+              'assets/poster-1.webp': '115ed62bba6749ee8e0a2b29121afa9c29fcdb0820c1bbda0f3692fa35b95126',
+              'assets/poster-2.webp': '7b077eeaf4f330645d562cd2b1de2ef8d27fccb104c97b6a0ff675374ac3f2eb',
+              'assets/poster-3.webp': 'd0408b9e7a900e128db3fb163762ea731b8750acd04127a65624fe39bf32244b',
+              'assets/poster-4.webp': '26b5ba50ca9ee0097a2b483b71f1760e0451568fc8595010eb70b6c31cf01641',
+              'assets/poster-5.webp': '8de7e9fd3d1c6b4fe0f554b291b953521e1c9e8d6dbc0f6619478eb0fd7b8792',
+              'assets/poster-6.webp': '518374d8c6fe7057f171f5437dda1aec296ed879a94ebc193a023486908fbdff',
+              'assets/poster-7.webp': '1eb1608ff13c1f260a95330977f574c3bda01978b95110d58a3febedb4c9cd9a',
+              'assets/research-2.webp': 'f271f08977d1eb18b1c7e6e59e49d93c74c483f8d08ab6eb8623d65484d19819',
+              'assets/research-52.webp': '8da8f192ae91ccba84165f0d6e25e0a852db0076029643e34d84208741269c91',
+              'assets/research-86.webp': '923e501d406590dfd28011485cf528467611399c5ec75f04b28328b43635222f',
+              'assets/team.webp': 'ca16e82a300bf4c230918217e58db84fd287b10b6dcb0ab6ad763028aaf8eea1',
+              'assets/tree-book-cover.webp': 'a1675edd120056c8e01c2edba823e19f7328d8c46cc1d6d81f27b48af9459eff',
+              'assets/tree-film.mp4': 'cece27014227fc221bb4102f59e0071afc61a80c84ed074d0bf0f85cf4b4da4c',
+              'assets/tree-intro-1.webp': '6d157fcdb184475fe7c5ac2eabfa8028ce46542755197ce7e685c4033dcd8e28',
+              'assets/tree-intro-2.webp': '9cb5e780dd813cdc3644974169a8bd6fedb6c8c2b86e4313cec2cdd65c605269',
+              'assets/xifan-podcast-cover.webp': '25d0be058b287ae21ea7b58a9a3d28b98b5f447602f58d267cc7bfdd23286755',
+              'index.html': '34e40fa4f8efd68e599c977a83ae563c3d8b78f3105c79a00afcebcf68d3bc3f',
+              'resume.html': 'de3113b64af82d69724b0a555db80fd526189e45163044fb765b4c3f0dd06112',
+          }
+          
+          def mirror(item):
+              name, checksum = item
+              destination = Path('_site') / name
+              destination.parent.mkdir(exist_ok=True, parents=True)
+              url = origin if name == 'index.html' else origin + name
+              run([
+                  'curl', '--fail', '--silent', '--show-error', '--location',
+                  '--connect-timeout', '10', '--max-time', '90', '--retry', '2',
+                  '--user-agent', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+                  '--output', str(destination), url,
+              ], check=True)
+              if sha256(destination.read_bytes()).hexdigest() != checksum:
+                  raise RuntimeError(f'Integrity check failed for {name}')
+              print(f'Verified {name}', flush=True)
+          
+          with ThreadPoolExecutor(max_workers=6) as workers:
+              list(workers.map(mirror, expected.items()))
+          (Path('_site') / '.nojekyll').touch()
+          PYTHON
+      - name: Upload verified site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
